@@ -1,0 +1,317 @@
+<title>郵輪比價新設計</title>
+<meta name="claude:search" content="A design proposal and clickable prototype for an intuitive cruise price search: pick a home port and destinations in one sentence, see a price calendar coloured by cost per night, and jump straight to the cheapest booking page. Includes a comparison of existing cruise price trackers, design principles, and a quick-booking toolkit. Similar to a flight fare calendar for cruises.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday travel tool, shown to a small team for sign-off
+   IDEA a harbour departure board crossed with a fare calendar: you read the cheapest day at a glance
+   PICTURE the live price calendar for the chosen route, every departure day coloured by price per night
+   COLOUR white ground, deep sea blue leads, pale aqua fields, life-ring coral marks the bargain
+   TYPE Outfit for figures + Noto Sans TC for everything else
+   LAYOUT laptop: sentence search across the top, calendar left, ranked results right; phone: search, calendar, results stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07182a);--ink:light-dark(#0b2238,#e6f1fa);--muted:light-dark(#50657a,#9db3c7);--sea:light-dark(#0b5394,#5fa8e8);--aqua:light-dark(#e3f4f7,#0d2a40);--line:light-dark(#d5e2ec,#1f3c56);--coral:light-dark(#e8492b,#ff7a5c);--panel:light-dark(#f6fafc,#0c2236);--c0:light-dark(#0b5394,#5fa8e8);--c1:light-dark(#4f8fc8,#3f7fb8);--c2:light-dark(#a9cbe6,#2a5577);--c3:light-dark(#dde9f3,#183650)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:900 clamp(30px,4.2vw,46px)/1.1 "Noto Sans TC",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+h2{font:700 clamp(22px,2.6vw,30px)/1.2 "Noto Sans TC",sans-serif;letter-spacing:-.01em;margin:0 0 14px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.lead{color:var(--muted);max-width:68ch}
+.num{font-family:Outfit,sans-serif;font-variant-numeric:tabular-nums}
+.hero{background:var(--aqua);border-bottom:1px solid var(--line)}
+.sample{font-size:13px;color:var(--muted)}
+.search{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:19px;font-weight:500;margin:18px 0 6px;line-height:2.1}
+.pick{display:inline-flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:15px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:5px 13px;cursor:pointer;line-height:1.3;min-height:36px}
+.chip[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}
+.chip:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.tool{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;margin-top:18px}
+.cal{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px}
+.calhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.mon b{display:block;font-size:14px;margin-bottom:4px}
+.grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.dow{font-size:11px;color:var(--muted);text-align:center}
+.day{aspect-ratio:1;border-radius:6px;border:0;font:500 12px Outfit,sans-serif;color:var(--muted);background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.day.has{cursor:pointer;color:#fff}
+.day.has small{font-size:10px;opacity:.9}
+.day.p3,.day.p2{color:var(--ink)}
+.day.sel{outline:3px solid var(--coral);outline-offset:1px}
+.day.best::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--coral);margin-top:2px}
+.legend{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
+.legend i{width:22px;height:12px;border-radius:3px;display:inline-block}
+.res{display:flex;flex-direction:column;gap:12px}
+.reshead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sort{display:flex;gap:6px;flex-wrap:wrap}
+.card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
+.card.top{border-color:var(--coral);box-shadow:inset 4px 0 0 var(--coral)}
+.card .meta{font-size:14px;color:var(--muted)}
+.price{text-align:right}
+.price .big{font:800 28px/1 Outfit,sans-serif;white-space:nowrap}
+.price .pn{font-size:13px;color:var(--muted);white-space:nowrap}
+.badge{display:inline-block;font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;margin-right:6px}
+.badge.hot{background:var(--coral);color:#fff}
+.badge.ok{background:var(--aqua);color:var(--sea)}
+.range{grid-column:1/-1;margin-top:6px}
+.rbar{position:relative;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c1),var(--c3))}
+.rbar span{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--coral)}
+.rlab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:3px}
+.book{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:700;font-size:15px;border-radius:10px;padding:9px 14px;min-height:44px;border:1.5px solid var(--sea);color:var(--sea);background:var(--bg)}
+.btn.primary{background:var(--sea);color:#fff}
+.btn .num{font-weight:700}
+.star{font:inherit;font-size:14px;border:0;background:none;color:var(--muted);cursor:pointer;padding:9px 6px;min-height:44px}
+.star[aria-pressed=true]{color:var(--coral);font-weight:700}
+.empty{border:1.5px dashed var(--line);border-radius:14px;padding:22px;color:var(--muted)}
+.usd{border-bottom:1px dotted var(--muted);cursor:help;position:relative}
+.usd:hover::after,.usd:focus::after{content:attr(data-twd);position:absolute;right:0;bottom:120%;background:var(--ink);color:var(--bg);font:500 13px "Noto Sans TC",sans-serif;padding:3px 8px;border-radius:6px;white-space:nowrap;z-index:5}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--panel);font-weight:700}
+td.y{color:var(--sea);font-weight:700}td.n{color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.box h3 .num{color:var(--coral);margin-right:6px}
+.pain{color:var(--muted);font-size:14px;margin-bottom:6px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px;counter-reset:s}
+.step{border-top:4px solid var(--sea);padding-top:8px;font-size:15px}
+.step b{display:block;font-family:Outfit,sans-serif;font-size:22px;color:var(--sea)}
+.step.go{border-color:var(--coral)}.step.go b{color:var(--coral)}
+.note{font-size:14px;color:var(--muted)}
+footer{font-size:13px;color:var(--muted)}
+footer a{color:var(--sea)}
+@media(max-width:900px){.tool{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:14px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--muted);font-weight:400;text-align:left;flex:none}.stack td:first-child{font-size:16px}.stack td:first-child::before{content:none}}
+@media(max-width:600px){.months{grid-template-columns:minmax(0,1fr)}.search{font-size:17px}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.card{grid-template-columns:minmax(0,1fr)}.price{text-align:left}table{font-size:13px}th,td{padding:7px 6px}}
+</style>
+
+<section class="band hero">
+ <div class="wrap">
+  <h1>一句話搜尋，一眼看到哪天最便宜</h1>
+  <p class="lead">新設計：用一句話設定出發港與目的地，價格日曆用顏色標出每晚單價，最便宜的選項一鍵直達訂購頁。下面就是可以點的原型。</p>
+  <div class="search" role="group" aria-label="搜尋條件">
+   <span>從</span><span class="pick" id="ports"></span>
+   <span>出發，去</span><span class="pick" id="dests"></span>
+   <span>，住</span><span class="pick" id="nights"></span>
+   <span>，看</span><span class="pick" id="cabins"></span>
+  </div>
+  <p class="sample">示範資料：航次與價格為模擬，用來展示介面；滑鼠移到美金價格上可看台幣（1 USD ≈ 32 TWD）。</p>
+  <div class="tool">
+   <div class="cal">
+    <div class="calhead"><h3>2027 年 1–3 月出發價格日曆</h3><span class="note" id="calnote"></span></div>
+    <div class="months" id="months"></div>
+    <div class="legend"><span>每人每晚</span><i style="background:var(--c0)"></i>最低<i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i>最高<span style="margin-left:8px">● 本區間最便宜</span></div>
+   </div>
+   <div class="res">
+    <div class="reshead"><h3 id="restitle"></h3>
+     <div class="sort" id="sort"></div></div>
+    <div id="cards" class="res"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>現有追價平台：功能很多，但不直覺</h2>
+  <p class="lead">調查了常見的郵輪追價與比價工具。共通問題是「先選一艘船才能追」，看不到「哪天、哪條航線最便宜」，價格常不含稅費，到訂購頁還要重新搜尋一次；亞洲航線幾乎沒有人在做。</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>平台</th><th>搜尋方式</th><th>價格歷史</th><th>降價通知</th><th>含稅費</th><th>直達訂購</th><th>亞洲／中文</th><th>主要卡點</th></tr></thead>
+   <tbody id="comp"></tbody>
+  </table></div>
+  <p class="note" style="margin-top:8px">整理自各工具官網與評比文章；部分評比由工具業者自己撰寫，功能細節可能已變動。</p>
+ </div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>五個設計原則：每一個對應一個卡點</h2>
+  <div class="cols" id="principles"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>快速訂購工具：從看到特價到付款頁，最多三步</h2>
+  <p class="lead">目標是不用再到原網站重新搜尋一次。系統記住每個航次在兩站的原始網址，按鈕直接帶過去。</p>
+  <div class="flow">
+   <div class="step"><b>1</b>週報或首頁看到特價</div>
+   <div class="step"><b>2</b>按「前往訂購」，自動挑兩站中較便宜的</div>
+   <div class="step"><b>3</b>直接落在該航次的詳細頁，不必重新搜尋</div>
+   <div class="step go"><b>✓</b>選艙、付款（在原網站完成）</div>
+  </div>
+  <div class="cols" style="margin-top:22px" id="kit"></div>
+ </div>
+</section>
+
+<section class="band" style="background:var(--aqua)">
+ <div class="wrap">
+  <h2>建議的開發順序</h2>
+  <div class="cols" id="plan"></div>
+  <p class="note" style="margin-top:14px">前提不變：兩站的實際抓價要等你在電腦上跑完偵察工具（scripts/recon.py）。介面改版可以先用示範資料做，抓價完成後直接接上。</p>
+ </div>
+</section>
+
+<footer class="band"><div class="wrap">參考：<a href="https://www.track.cruises/blog/best-cruise-price-trackers-compared">Track Cruises 評比</a>、<a href="https://allaboarddeals.com/blog/best-cruise-price-trackers-2026">All Aboard Deals 評比</a>、<a href="https://cruisefever.net/cruise-price-alerts-3-best-ways-to-track-cruise-fares-and-price-drops/">Cruise Fever 價格通知</a>、<a href="https://chromewebstore.google.com/detail/cruise-radar-by-all-aboar/piifdidaodobjohadmaliggjcdbcbolc">Cruise Radar 擴充功能</a>、<a href="https://www.cruisealert.com/">CruiseAlert</a>、<a href="https://sg.trip.com/cruises/from-keelung-7810/">Trip.com 基隆出發</a>、<a href="https://ec.ltn.com.tw/article/breakingnews/5575321">自由財經：郵輪訂購時機</a>。</div></footer>
+
+<script>
+{
+const RATE=32;
+const PORTS=[["kee","基隆"],["khh","高雄"],["sin","新加坡"],["yok","橫濱"],["pus","釜山"]];
+const DESTS=[["jp","日本"],["kr","韓國"],["sea","東南亞"],["tw","台灣環島"]];
+const NIGHTS=[["s","2–4 晚"],["m","5–7 晚"],["l","8 晚以上"]];
+const CABINS=[["min","最低價"],["in","內艙"],["ov","海景"],["bal","陽台"]];
+const CABMUL={min:1,in:1,ov:1.25,bal:1.6};
+const SHIPS=[
+ {line:"MSC 地中海",ship:"榮耀號 Bellissima",star:1,port:"kee",dest:"jp",routes:[["那霸","石垣島"],["那霸"],["釜山","長崎","那霸"]],nights:[3,4,5],base:82,every:4},
+ {line:"Princess 公主",ship:"鑽石公主號",star:1,port:"yok",dest:"jp",routes:[["神戶","鹿兒島","釜山"],["大阪","福岡"]],nights:[7,8],base:118,every:9},
+ {line:"Princess 公主",ship:"鑽石公主號",star:1,port:"kee",dest:"jp",routes:[["那霸","石垣島"],["沖繩","宮古島"]],nights:[5],base:126,every:14},
+ {line:"麗星郵輪",ship:"探索星號",star:1,port:"kee",dest:"jp",routes:[["那霸"],["石垣島"]],nights:[2,3],base:118,every:3},
+ {line:"麗星郵輪",ship:"探索星號",star:1,port:"khh",dest:"sea",routes:[["馬尼拉"],["長灘島","馬尼拉"]],nights:[4,5],base:104,every:7},
+ {line:"Disney 迪士尼",ship:"Disney Adventure",star:1,port:"sin",dest:"sea",routes:[["公海巡航"]],nights:[3,4],base:262,every:5},
+ {line:"Royal Caribbean",ship:"海洋光譜號",star:0,port:"sin",dest:"sea",routes:[["檳城"],["普吉島","檳城"]],nights:[3,4],base:121,every:6},
+ {line:"Costa 歌詩達",ship:"賽琳娜號",star:0,port:"pus",dest:"kr",routes:[["福岡","長崎"],["濟州"]],nights:[4,5],base:98,every:8},
+ {line:"Celebrity 精緻",ship:"千禧號",star:0,port:"yok",dest:"kr",routes:[["釜山","濟州","仁川"]],nights:[9,10],base:142,every:12},
+ {line:"MSC 地中海",ship:"榮耀號 Bellissima",star:1,port:"kee",dest:"tw",routes:[["花蓮","高雄"]],nights:[3],base:95,every:16}
+];
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const sailings=[];
+SHIPS.forEach((s,si)=>{
+ let d=new Date(2027,0,1+Math.floor(rnd()*s.every));
+ while(d<new Date(2027,3,1)){
+  const n=s.nights[Math.floor(rnd()*s.nights.length)];
+  const r=s.routes[Math.floor(rnd()*s.routes.length)];
+  const month=d.getMonth(),dow=d.getDay();
+  const season=month===1?1.12:month===0?0.96:1.0;
+  const pn=s.base*season*(dow===5||dow===6?1.1:0.95)*(0.72+rnd()*0.55);
+  const typical=s.base*season;
+  const price=Math.round(pn*n/5)*5;
+  const cd=Math.round(price*(0.94+rnd()*0.1)/5)*5;
+  const low=Math.round(Math.min(price,cd)*(0.92+rnd()*0.06));
+  const high=Math.round(typical*n*(1.15+rnd()*0.25));
+  sailings.push({...s,id:si+"-"+d.getTime(),date:new Date(d),n,r,vtg:price,cd,low,high,typical:typical*n});
+  d=new Date(d.getTime()+s.every*864e5*(0.8+rnd()*0.6));
+ }
+});
+const state={ports:new Set(["kee"]),dests:new Set(["jp","kr"]),nights:new Set(["s","m"]),cabin:"min",day:null,sort:"score"};
+let starred=new Set();try{starred=new Set(JSON.parse(localStorage.getItem("cruise-star")||"[]"))}catch(e){}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd=v=>`<span class="usd num" tabindex="0" data-twd="≈ NT$${Math.round(v*RATE).toLocaleString()}">US$${Math.round(v).toLocaleString()}</span>`;
+const band=n=>n<=4?"s":n<=7?"m":"l";
+const key=d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+function chips(el,list,set,multi){
+ el.innerHTML=list.map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${multi?set.has(k):state.cabin===k}">${l}</button>`).join("");
+ el.onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;
+  if(multi){if(set.has(k)&&set.size>1)set.delete(k);else set.add(k)}else state.cabin=k;
+  state.day=null;render()};
+}
+function view(){
+ const m=CABMUL[state.cabin];
+ return sailings.filter(s=>state.ports.has(s.port)&&state.dests.has(s.dest)&&state.nights.has(band(s.n))).map(s=>{
+  const best=Math.min(s.vtg,s.cd)*m,other=Math.max(s.vtg,s.cd)*m;
+  const pn=best/s.n,vs=1-best/(s.typical*m);
+  const drop=1-best/(s.high*m);
+  const score=Math.max(0,Math.min(99,Math.round(45+vs*120+drop*30+(s.vtg!==s.cd?5:0))));
+  return {...s,best,other,pn,vs,score,bestSite:s.cd<=s.vtg?"CruiseDirect":"Vacations To Go",otherSite:s.cd<=s.vtg?"Vacations To Go":"CruiseDirect",lo:s.low*m,hi:s.high*m};
+ });
+}
+function renderCal(list){
+ const byDay={};list.forEach(s=>{const k=key(s.date);if(!byDay[k]||s.pn<byDay[k].pn)byDay[k]=s});
+ const vals=Object.values(byDay).map(s=>s.pn).sort((a,b)=>a-b);
+ const q=v=>{const i=vals.indexOf(v)/Math.max(vals.length-1,1);return i<.25?0:i<.5?1:i<.75?2:3};
+ const min=vals[0];
+ const html=[0,1,2].map(mi=>{
+  const first=new Date(2027,mi,1),days=new Date(2027,mi+1,0).getDate();
+  let cells="日一二三四五六".split("").map(d=>`<div class="dow">${d}</div>`).join("");
+  for(let i=0;i<first.getDay();i++)cells+="<div></div>";
+  for(let d=1;d<=days;d++){
+   const k=key(new Date(2027,mi,d)),s=byDay[k];
+   if(s){const p=q(s.pn);cells+=`<button class="day has p${p}${s.pn===min?" best":""}${state.day===k?" sel":""}" style="background:var(--c${p})" data-k="${k}" aria-label="${mi+1}月${d}日 每晚約 US$${Math.round(s.pn)}"><span>${d}</span><small>$${Math.round(s.pn)}</small></button>`}
+   else cells+=`<div class="day">${d}</div>`;
+  }
+  return `<div class="mon"><b>${mi+1} 月</b><div class="grid7">${cells}</div></div>`;
+ }).join("");
+ const el=document.getElementById("months");el.innerHTML=html;
+ el.onclick=e=>{const b=e.target.closest(".day.has");if(!b)return;state.day=state.day===b.dataset.k?null:b.dataset.k;render()};
+ document.getElementById("calnote").textContent=vals.length?`${vals.length} 個出發日，點日期看當天航次`:"";
+}
+function renderCards(list){
+ let items=state.day?list.filter(s=>key(s.date)===state.day):list;
+ const sorters={score:(a,b)=>b.score-a.score,pn:(a,b)=>a.pn-b.pn,date:(a,b)=>a.date-b.date};
+ items=items.slice().sort(sorters[state.sort]).slice(0,6);
+ const d=state.day?state.day.split("-"):null;
+ document.getElementById("restitle").textContent=d?`${+d[1]+1} 月 ${d[2]} 日出發`:`最值得訂的 ${items.length} 個航次`;
+ document.getElementById("sort").innerHTML=[["score","划算度"],["pn","每晚最低"],["date","出發日"]].map(([k,l])=>`<button class="chip" data-k="${k}" aria-pressed="${state.sort===k}">${l}</button>`).join("");
+ const cards=document.getElementById("cards");
+ if(!items.length){cards.innerHTML=`<div class="empty">這組條件在 1–3 月沒有航次。試著多選一個出發港或目的地。</div>`;return}
+ cards.innerHTML=items.map((s,i)=>{
+  const pos=Math.max(0,Math.min(100,(s.best-s.lo)/(s.hi-s.lo)*100));
+  const hot=s.vs>=.15;
+  const dt=`${s.date.getMonth()+1}/${s.date.getDate()}（${"日一二三四五六"[s.date.getDay()]}）`;
+  const port=PORTS.find(p=>p[0]===s.port)[1];
+  return `<article class="card${i===0&&state.sort==="score"?" top":""}">
+   <div><h3>${s.star?"⭐ ":""}${esc(s.line)} · ${esc(s.ship)}</h3>
+    <div class="meta">${dt}｜${s.n} 晚｜${esc(port)} → ${s.r.map(esc).join(" → ")} → ${esc(port)}</div>
+    <div style="margin-top:4px">${hot?`<span class="badge hot">比平常便宜 ${Math.round(s.vs*100)}%</span>`:s.vs>0?`<span class="badge ok">略低於平常 ${Math.round(s.vs*100)}%</span>`:`<span class="badge ok">一般價</span>`}<span class="note">划算度 <b class="num">${s.score}</b></span></div></div>
+   <div class="price"><div class="big">${usd(s.best)}</div><div class="pn">每人｜每晚 ${usd(s.pn)}</div></div>
+   <div class="range"><div class="rbar" aria-hidden="true"><span style="left:calc(${pos}% - 2px)"></span></div>
+    <div class="rlab"><span>追蹤以來最低 ${usd(s.lo)}</span><span>最高 ${usd(s.hi)}</span></div></div>
+   <div class="book"><a class="btn primary" href="${s.bestSite==="CruiseDirect"?"https://www.cruisedirect.com/":"https://www.vacationstogo.com/"}" target="_blank" rel="noopener">前往 ${s.bestSite} 訂購 <span class="num">↗</span></a>
+    ${s.other>s.best?`<a class="btn" href="${s.otherSite==="CruiseDirect"?"https://www.cruisedirect.com/":"https://www.vacationstogo.com/"}" target="_blank" rel="noopener">${s.otherSite} ${usd(s.other)}</a>`:""}
+    <button class="star" data-id="${s.id}" aria-pressed="${starred.has(s.id)}">${starred.has(s.id)?"★ 追蹤中":"☆ 追蹤降價"}</button></div>
+  </article>`}).join("");
+}
+document.getElementById("sort").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.sort=b.dataset.k;render()};
+document.getElementById("cards").onclick=e=>{const b=e.target.closest(".star");if(!b)return;const id=b.dataset.id;starred.has(id)?starred.delete(id):starred.add(id);try{localStorage.setItem("cruise-star",JSON.stringify([...starred]))}catch(err){}render()};
+function render(){
+ chips(document.getElementById("ports"),PORTS,state.ports,true);
+ chips(document.getElementById("dests"),DESTS,state.dests,true);
+ chips(document.getElementById("nights"),NIGHTS,state.nights,true);
+ chips(document.getElementById("cabins"),CABINS,null,false);
+ const list=view();renderCal(list);renderCards(list);
+}
+render();
+
+const COMP=[
+ ["Cruise Critic","先選航次","90 天","有（單一航次、Email）","不一定","轉到第三方網站","弱","要先知道哪艘船才能追；看不到整體行情"],
+ ["CruiseWatch","條件搜尋","有","有（降價、售完）","不含","轉到代理商","弱","評論反映顯示價與結帳價落差大"],
+ ["Cruiseplum","強大篩選","有","目標價，最多 5 組","有列港務費","轉到郵輪官網","弱","偏研究工具；有人反映通知沒發出"],
+ ["Cruise Radar（擴充功能）","在郵輪官網上疊資訊","90 天至 12 個月","免費 1–5 航次","依官網","就在官網上","弱","只支援幾家官網；安裝數少"],
+ ["CruiseAlert / Cruise Prices / Track Cruises","先選航次","短期或付費","Email，免費版 2 航次左右","多半不含","轉到官網","弱","免費額度很小，追幾個就滿"],
+ ["Vacations To Go","表格條件搜尋","無","90 天特價清單需登入","不含","本站","中","表格密、沒有價格趨勢；手機難用"],
+ ["Trip.com／台灣旅行社","目的地清單","無","無","多半含","本站","強","有中文與亞洲航線，但沒有比價與追價"]
+];
+const HEADS=["平台","搜尋方式","價格歷史","降價通知","含稅費","直達訂購","亞洲／中文","主要卡點"];
+document.getElementById("comp").innerHTML=COMP.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${HEADS[i]}" class="${i>0&&i<7?(/^有|在|就|強|本站/.test(c)?"y":/無|弱|不含/.test(c)?"n":""):""}">${i===0?"<b>"+esc(c)+"</b>":esc(c)}</td>`).join("")}</tr>`).join("");
+
+const PRIN=[
+ ["1","先看行情，再挑航次","別的平台要先選一艘船才能追價","一句話設定出發港、目的地、晚數，馬上得到價格日曆與排名，不必知道船名。"],
+ ["2","比「每晚單價」，不是比總價","2 晚和 7 晚的總價放在一起沒有意義","日曆與排序都用每人每晚價，同時顯示總價；滑鼠移到美金上看台幣。"],
+ ["3","便宜要有理由","「特價」標籤滿天飛，不知道真假","每張卡片都說出比平常低多少，並畫出追蹤以來最低到最高的位置。"],
+ ["4","兩站同時比，直接挑便宜的","同一航次要開兩個分頁自己比","主按鈕永遠是較便宜的那一站，另一站的價格就放在旁邊。"],
+ ["5","一鍵到訂購頁","看到特價後還要去原網站重新搜尋一次","按鈕直接帶到該航次在原網站的詳細頁；週報裡的連結也一樣。"]
+];
+document.getElementById("principles").innerHTML=PRIN.map(([n,t,p,a])=>`<div class="box"><h3><span class="num">${n}</span>${t}</h3><p class="pain">卡點：${p}</p><p>${a}</p></div>`).join("");
+
+const KIT=[
+ ["直達按鈕（主要）","每個航次存下兩站的詳細頁網址。按鈕自動選較便宜的一站，開新分頁直接落在那個航次。若網站支援，也帶入艙等。"],
+ ["Telegram 週報一鍵訂購","週報每筆特價附「訂購」與「走勢」兩個連結，手機上點了直接打開訂購頁；也可加「追蹤這筆」按鈕。"],
+ ["書籤小工具（第二階段）","在 VTG 或 CruiseDirect 的航次頁按一下瀏覽器書籤，就跳出這個航次在我們系統的價格走勢、划算度和另一站的價格。不用安裝擴充功能。"],
+ ["訂購前檢查清單","按下訂購前提醒三件事：原網站的實際價格（含稅費）、是否限特定國籍或居民、付款幣別與刷卡手續費。"]
+];
+document.getElementById("kit").innerHTML=KIT.map(([t,d])=>`<div class="box"><h3>${t}</h3><p>${d}</p></div>`).join("");
+
+const PLAN=[
+ ["第一步：改版首頁","一句話搜尋列＋價格日曆＋排名卡片（就是上面的原型），取代目前的「今日推薦」清單。用現有評分引擎，約 2–3 天。"],
+ ["第二步：直達訂購","抓價時存下每航次在兩站的詳細頁網址，主按鈕挑便宜的那站；週報連結同步改。偵察完成後約 1 天。"],
+ ["第三步：書籤小工具","在原網站航次頁顯示我們的價格走勢與另一站價格。約 1–2 天。"],
+ ["之後再評估","加入郵輪官網（例如麗星）當第三個比價來源；訂購後持續追蹤，降價時提醒你找客服重新報價。"]
+];
+document.getElementById("plan").innerHTML=PLAN.map(([t,d])=>`<div class="box" style="background:var(--bg)"><h3>${t}</h3><p>${d}</p></div>`).join("");
+}
+</script>
