@@ -153,6 +153,18 @@ class Deal(Base):
     sailing: Mapped[Sailing] = relationship()
 
 
+class StarredSailing(Base):
+    """A single sailing the user clicked ☆ on: reported in the weekly digest."""
+
+    __tablename__ = "starred_sailing"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sailing_id: Mapped[int] = mapped_column(ForeignKey("sailing.id"), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    price_at_star: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    sailing: Mapped[Sailing] = relationship()
+
+
 class FxRate(Base):
     __tablename__ = "fx_rate"
     day: Mapped[date] = mapped_column(Date, primary_key=True)

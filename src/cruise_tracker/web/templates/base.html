@@ -1,8 +1,26 @@
-{% macro usd(amount, per_night=False) -%}
+{% macro usd(amount) -%}
 <span class="usd" data-twd="≈ NT${{ '{:,.0f}'.format(amount * rate) }}" tabindex="0">US${{ '{:,.0f}'.format(amount) }}</span>
 {%- endmacro %}
 {% macro route(s) -%}
 {{ s.embark_label }}{% for p in s.itinerary_labels[:5] %} → {{ p }}{% endfor %} → {{ s.disembark_label }}
+{%- endmacro %}
+{% macro book_buttons(offers) -%}
+{% if offers %}
+<div class="book">
+  <a class="btn primary" href="/go/{{ offers[0].listing_id }}" target="_blank" rel="noopener">前往 {{ offers[0].label }} 訂購 ↗</a>
+  {% for o in offers[1:] %}<a class="btn" href="/go/{{ o.listing_id }}" target="_blank" rel="noopener">{{ o.label }} {{ usd(o.price) }}</a>{% endfor %}
+</div>
+{% endif %}
+{%- endmacro %}
+{% macro checklist(compact=True) -%}
+<details class="check"{% if not compact %} open{% endif %}>
+  <summary>訂購前確認 3 件事</summary>
+  <ol>
+    <li><b>實際價格</b>：以原網站結帳頁為準，確認是否已含稅費與港務費。</li>
+    <li><b>限定資格</b>：有些價格只限美國或特定州居民、長者、軍人，台灣居民不一定能用。</li>
+    <li><b>付款</b>：以美金計價，信用卡會有海外交易手續費（常見約 1.5%）。</li>
+  </ol>
+</details>
 {%- endmacro %}
 <!doctype html>
 <html lang="zh-Hant">
@@ -16,9 +34,11 @@
 <header class="top">
   <a class="brand" href="/">🚢 郵輪特價追蹤</a>
   <nav>
-    <a href="/">今日推薦</a>
-    <a href="/explore">探索</a>
+    <a href="/">搜尋</a>
+    <a href="/deals">特價清單</a>
+    <a href="/explore">全部航次</a>
     <a href="/watches">我的追蹤</a>
+    <a href="/tools">書籤工具</a>
     <a href="/status">系統狀態</a>
   </nav>
 </header>
@@ -26,5 +46,6 @@
 {% block content %}{% endblock %}
 </main>
 <footer>匯率 1 USD ≈ {{ '%.2f'|format(rate) }} TWD（台灣銀行即期中價）｜滑鼠移到美金價格上可看台幣</footer>
+{% block scripts %}{% endblock %}
 </body>
 </html>

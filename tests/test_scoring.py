@@ -6,7 +6,7 @@ from cruise_tracker.models import Watch
 from cruise_tracker.scoring import compute_deals, percentile_cheaper
 from cruise_tracker.watches import deal_matches
 
-TODAY = date(2026, 10, 7)
+TODAY = date.today()
 
 
 def raw(source, sid, ship, days_out, nights, prices, days_ago=0, embark="Keelung, Taiwan", line="MSC Cruises"):

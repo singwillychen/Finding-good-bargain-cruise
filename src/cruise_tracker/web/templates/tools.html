@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}書籤工具｜郵輪特價追蹤{% endblock %}
+{% block content %}
+<h1>書籤工具：在原網站上直接看比價</h1>
+<p class="lead">在 Vacations To Go 或 CruiseDirect 看某個航次時，按一下這個書籤，就會跳出小視窗，顯示這個航次在我們系統裡的價格走勢、划算度，以及另一個網站的價格。不用安裝任何擴充功能。</p>
+
+<div class="tool-card">
+  <p>把下面這個按鈕<b>拖到瀏覽器的書籤列</b>：</p>
+  <p><a class="btn primary bookmarklet" href="{{ bookmarklet }}" onclick="event.preventDefault()">🚢 郵輪比價</a></p>
+  <p class="muted small">看不到書籤列？Chrome／Edge 按 Ctrl+Shift+B（Mac 按 ⌘+Shift+B）。手機瀏覽器不支援書籤小工具，請改用下面的網址查詢。</p>
+</div>
+
+<h2>怎麼用</h2>
+<ol class="steps">
+  <li>在 Vacations To Go 或 CruiseDirect 打開某個航次的詳細頁。</li>
+  <li>按書籤列上的「🚢 郵輪比價」。</li>
+  <li>小視窗會顯示：兩站價格、比平常便宜多少、追蹤以來最低／最高價，以及「追蹤降價」按鈕。</li>
+</ol>
+<p class="muted small">書籤會連到這台系統的位址 <code>{{ base }}</code>。所以要在能連到 NAS 的電腦上使用（家裡區網，或透過 VPN／Tailscale）。系統還沒抓到的航次會顯示「尚未追蹤」。</p>
+
+<h2>或貼上網址查詢</h2>
+<form class="lookup-form" method="get" action="/lookup">
+  <label for="lookup-url">航次頁網址</label>
+  <input id="lookup-url" name="url" type="url" required placeholder="https://www.vacationstogo.com/...">
+  <button class="btn primary" type="submit">查詢</button>
+</form>
+{% endblock %}

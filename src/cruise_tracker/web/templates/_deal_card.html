@@ -7,6 +7,6 @@
     <p class="route">{{ route(s) }}</p>
     <p class="price">最低價 {{ usd(d.best_price_pp) }}/人 <span class="muted">（{{ usd(d.price_per_night) }}/晚）</span> · {{ source_label(d.best_source) }}</p>
     {% if d.reasons %}<ul class="reasons">{% for r in d.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
-    <p class="links"><a href="{{ d.best_url }}" target="_blank" rel="noopener">前往訂購 ↗</a> <a href="/sailing/{{ s.id }}">價格走勢</a></p>
+    <p class="links"><a href="{{ d.best_url }}" target="_blank" rel="noopener">前往 {{ source_label(d.best_source) }} 訂購 ↗</a> <a href="/sailing/{{ s.id }}">價格走勢</a></p>
   </div>
 </article>

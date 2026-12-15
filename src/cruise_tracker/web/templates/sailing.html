@@ -8,6 +8,13 @@
 {% if deal %}
 <p><strong>分數 {{ '%.0f'|format(deal.score) }}</strong>：{{ deal.reasons|join('｜') or '目前沒有明顯特價訊號' }}</p>
 {% endif %}
+{% if offers %}<p class="big-price">最低 {{ usd(offers[0].price) }}/人 <span class="muted small">在 {{ offers[0].label }}</span></p>{% endif %}
+<div class="ractions">
+  {{ book_buttons(offers) }}
+  <form method="post" action="/star/{{ s.id }}"><input type="hidden" name="next" value="/sailing/{{ s.id }}">
+    <button class="star{% if starred %} on{% endif %}" aria-pressed="{{ 'true' if starred else 'false' }}">{{ '★ 追蹤中' if starred else '☆ 追蹤降價' }}</button></form>
+</div>
+{{ checklist(compact=False) }}
 
 <h2>目前價格（每人，雙人一室）</h2>
 <div class="table-wrap">
@@ -17,7 +24,7 @@
   {% for src in sources %}
     <tr><td>{{ source_label(src) }}</td>
     {% for c in cabins %}<td>{% if (src, c) in latest %}{{ usd(latest[(src, c)]) }}{% else %}—{% endif %}</td>{% endfor %}
-    <td>{% for l in s.listings if l.source == src %}<a href="{{ l.url }}" target="_blank" rel="noopener">訂購 ↗</a>{% endfor %}</td></tr>
+    <td>{% for l in s.listings if l.source == src %}<a href="/go/{{ l.id }}" target="_blank" rel="noopener">訂購 ↗</a>{% endfor %}</td></tr>
   {% endfor %}
   </tbody>
 </table>

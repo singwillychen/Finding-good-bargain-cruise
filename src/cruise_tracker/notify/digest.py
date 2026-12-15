@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..fx import current_rate
-from ..models import AlertLog, Deal, ScrapeRun, Sailing, SourceListing, Watch
+from ..models import AlertLog, Deal, ScrapeRun, Sailing, SourceListing, StarredSailing, Watch
 from ..scoring import latest_deals, source_label
+from ..search import offers_for
 from ..watches import deal_matches
 
 
@@ -44,6 +45,8 @@ def build_digest(session: Session, today: date | None = None) -> str:
         lines.extend(_deal_block(i, d, rate, settings.web_base_url))
         lines.append("")
 
+    lines.extend(_starred_block(session, today, rate))
+
     if failed_runs:
         by_source = {}
         for r in failed_runs:
@@ -70,6 +73,31 @@ def _deal_block(i: int, d: Deal, rate: float, base_url: str) -> list[str]:
         "   " + "｜".join(escape(r) for r in d.reasons[:3]),
         f'   <a href="{escape(d.best_url)}">訂購</a>｜<a href="{escape(base_url)}/sailing/{s.id}">走勢圖</a>',
     ]
+
+
+def _starred_block(session: Session, today: date, rate: float) -> list[str]:
+    """Sailings the user starred: where the price is now vs. when they starred it."""
+    rows = session.scalars(select(StarredSailing).order_by(StarredSailing.created_at)).all()
+    rows = [r for r in rows if r.sailing.depart_date >= today]
+    if not rows:
+        return []
+    out = ["⭐ <b>你追蹤的航次</b>"]
+    for r in rows[:5]:
+        s = r.sailing
+        offers, _ = offers_for(s, None)
+        if not offers:
+            continue
+        now = offers[0].price
+        change = ""
+        if r.price_at_star:
+            diff = now - r.price_at_star
+            change = f"（比追蹤時 {'降' if diff < 0 else '漲'} US${abs(diff):,.0f}）" if abs(diff) >= 1 else "（價格沒變）"
+        out.append(
+            f"• {escape(s.ship.name)} {s.depart_date:%m/%d} {s.nights} 晚：US${now:,.0f}/人 ≈ NT${now * rate:,.0f}{change} "
+            f'<a href="{escape(offers[0].url)}">訂購</a>'
+        )
+    out.append("")
+    return out
 
 
 def send_digest(session: Session, dry_run: bool = False) -> str:

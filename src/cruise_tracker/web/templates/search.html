@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}搜尋郵輪特價｜郵輪特價追蹤{% endblock %}
+{% macro hidden_state(p, skip=()) -%}
+<input type="hidden" name="q" value="1">
+{% if 'start' not in skip %}<input type="hidden" name="start" value="{{ p.start.strftime('%Y-%m') }}">{% endif %}
+{% if 'sort' not in skip %}<input type="hidden" name="sort" value="{{ p.sort }}">{% endif %}
+{%- endmacro %}
+{% macro chip(name, value, label, checked, kind='checkbox') -%}
+<label class="chip"><input type="{{ kind }}" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}><span>{{ label }}</span></label>
+{%- endmacro %}
+{% block content %}
+<section class="hero">
+  <h1>一句話搜尋，一眼看到哪天最便宜</h1>
+  <form id="sf" class="sentence" method="get" action="/">
+    {{ hidden_state(p) }}
+    <div class="line"><span class="word">從</span>
+      <span class="pick">{% for port in ports if port.is_default_asia %}{{ chip('port', port.code, port.label, port.code in p.ports) }}{% endfor %}</span>
+      <details class="more"{% if extra_ports_open %} open{% endif %}><summary>更多港口</summary>
+        <span class="pick">{% for port in ports if not port.is_default_asia %}{{ chip('port', port.code, port.label, port.code in p.ports) }}{% endfor %}</span>
+      </details>
+      <span class="word">出發</span></div>
+    <div class="line"><span class="word">去</span>
+      <span class="pick">{% for r in regions if r.code != 'other' %}{{ chip('region', r.code, r.name, r.code in p.regions) }}{% endfor %}</span>
+      <span class="hint">{% if not p.regions %}（目前：不限目的地）{% else %}（不選＝不限）{% endif %}</span></div>
+    <div class="line"><span class="word">住</span>
+      <span class="pick">{% for code, band in night_bands.items() %}{{ chip('nights', code, band[0], code in p.nights) }}{% endfor %}</span>
+      <span class="word">，看</span>
+      <span class="pick">{% for code, label in cabin_choices %}{{ chip('cabin', code, label, p.cabin == code, 'radio') }}{% endfor %}</span></div>
+    <noscript><button type="submit" class="btn primary">搜尋</button></noscript>
+  </form>
+  <form class="save" method="post" action="/search/save">
+    {% for c in p.ports %}<input type="hidden" name="port" value="{{ c }}">{% endfor %}
+    {% for c in p.regions %}<input type="hidden" name="region" value="{{ c }}">{% endfor %}
+    {% for c in p.nights %}<input type="hidden" name="nights" value="{{ c }}">{% endfor %}
+    <input type="hidden" name="cabin" value="{{ p.cabin }}">{{ hidden_state(p) }}
+    <button class="btn">＋ 把這組條件存成追蹤（加入每週 Telegram 週報）</button>
+  </form>
+</section>
+
+<div class="tool">
+  <section class="cal" aria-label="價格日曆">
+    <div class="calhead">
+      <h2>{{ p.start.year }} 年 {{ p.start.month }} 月 起三個月的出發價格</h2>
+      <span class="calnav">
+        {% if prev_start %}<a href="{{ p.url(start=prev_start.strftime('%Y-%m'), day=None) }}" aria-label="上個月">‹ 上個月</a>{% endif %}
+        <a href="{{ p.url(start=next_start.strftime('%Y-%m'), day=None) }}" aria-label="下個月">下個月 ›</a>
+      </span>
+    </div>
+    <div class="months">
+      {% for m in months %}
+      <div class="mon"><b>{{ m.first.month }} 月</b>
+        <div class="grid7">
+          {% for d in '日一二三四五六' %}<div class="dow">{{ d }}</div>{% endfor %}
+          {% for week in m.weeks %}{% for c in week %}
+            {% if c is none %}<div></div>
+            {% elif c.per_night is not none %}<a class="day lv{{ c.level }}{% if c.best %} best{% endif %}{% if p.day == c.day %} sel{% endif %}" href="{{ p.url(day=None if p.day == c.day else c.day.isoformat()) }}" title="{{ c.day.month }}/{{ c.day.day }} 每人每晚最低 US${{ '%.0f'|format(c.per_night) }}（≈ NT${{ '{:,.0f}'.format(c.per_night * rate) }}）"><span>{{ c.day.day }}</span><small>${{ '%.0f'|format(c.per_night) }}</small></a>
+            {% else %}<div class="day{% if c.day < today %} past{% endif %}">{{ c.day.day }}</div>{% endif %}
+          {% endfor %}{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="legend"><span>每人每晚</span><i class="lv0"></i>最低<i class="lv1"></i><i class="lv2"></i><i class="lv3"></i>最高<span class="dot">● 這段期間最便宜的一天</span></div>
+    <p class="muted small">{{ total }} 個航次符合條件。點日期只看當天出發的航次，再點一次取消。</p>
+  </section>
+
+  <section class="res" aria-label="搜尋結果">
+    <div class="reshead">
+      <h2>{% if p.day %}{{ p.day.month }} 月 {{ p.day.day }} 日出發 <a class="small" href="{{ p.url(day=None) }}">看全部</a>{% else %}最值得訂的 {{ results|length }} 個航次{% endif %}</h2>
+      <div class="sort">{% for k, label in sorts %}<a class="chip{% if p.sort == k %} on{% endif %}" href="{{ p.url(sort=k) }}">{{ label }}</a>{% endfor %}</div>
+    </div>
+    {% for r in results %}{% set s = r.sailing %}{% set line = s.ship.cruise_line %}
+    <article class="rcard{% if loop.first and p.sort == 'score' and not p.day %} top{% endif %}" id="r{{ s.id }}">
+      <div class="rmain">
+        <h3>{% if line.priority %}<span title="關注品牌">⭐</span>{% endif %}<a href="/sailing/{{ s.id }}">{{ line.name }} · {{ s.ship.name }}</a></h3>
+        <p class="meta">{{ s.depart_date.month }}/{{ s.depart_date.day }}（{{ '一二三四五六日'[s.depart_date.weekday()] }}）｜{{ s.nights }} 晚｜{{ route(s) }}</p>
+        <p>{% if r.vs_typical >= 0.15 %}<span class="badge hot">比平常便宜 {{ '%.0f'|format(r.vs_typical * 100) }}%</span>{% elif r.vs_typical > 0.02 %}<span class="badge ok">略低於平常 {{ '%.0f'|format(r.vs_typical * 100) }}%</span>{% else %}<span class="badge ok">一般價</span>{% endif %}
+          <span class="muted small">划算度 <b>{{ '%.0f'|format(r.score) }}</b></span></p>
+      </div>
+      <div class="rprice">
+        <div class="big">{{ usd(r.best.price) }}</div>
+        <div class="muted small">每人｜每晚 {{ usd(r.per_night) }}{% if p.cabin != 'min' %}｜{{ cabin_labels[p.cabin] }}{% endif %}</div>
+      </div>
+      <div class="range">
+        {% if r.high > r.low %}
+        <div class="rbar" aria-hidden="true"><span style="left:calc({{ '%.0f'|format(r.range_pos) }}% - 2px)"></span></div>
+        <div class="rlab"><span>追蹤以來最低 {{ usd(r.low) }}</span><span>最高 {{ usd(r.high) }}</span></div>
+        {% else %}<p class="muted small">剛開始追蹤，還沒有價格變化。</p>{% endif %}
+      </div>
+      <div class="ractions">
+        {{ book_buttons(r.offers) }}
+        <form method="post" action="/star/{{ s.id }}"><input type="hidden" name="next" value="{{ here }}#r{{ s.id }}">
+          <button class="star{% if r.starred %} on{% endif %}" aria-pressed="{{ 'true' if r.starred else 'false' }}">{{ '★ 追蹤中' if r.starred else '☆ 追蹤降價' }}</button></form>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty">這組條件在這三個月沒有航次。試著多選幾個出發港或目的地，或看下個月。{% if total == 0 %}<br>若系統還沒有資料，先執行 <code>cruise scrape</code>（或 <code>cruise scrape --source demo</code> 看示範資料）。{% endif %}</div>
+    {% endfor %}
+    {% if results %}{{ checklist() }}{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+{
+const f = document.getElementById("sf");
+f.addEventListener("change", () => f.submit());
+}
+</script>
+{% endblock %}

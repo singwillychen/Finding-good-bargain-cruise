@@ -1,6 +1,7 @@
-# 搜尋介面改版提案（v0.1，待確認）
+# 搜尋介面改版（v0.2，已實作）
 
-> 可點擊原型：`docs/ux-prototype.html`（也已發布成 claude.ai 頁面）。原型裡的航次與價格是模擬資料。
+> 已實作於網站首頁（`/`）、`/go/<id>`、`/tools`、`/lookup`。原始原型：`docs/ux-prototype.html`。
+> 尚待：兩站抓價完成後，`source_listing.url` 才會是真正的航次詳細頁網址；目前示範資料連到兩站首頁。
 
 ## 為什麼要改
 

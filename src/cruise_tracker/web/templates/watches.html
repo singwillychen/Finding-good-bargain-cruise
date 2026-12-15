@@ -20,7 +20,7 @@
   </dl>
   <form method="post" action="/watches/{{ w.id }}/toggle" class="inline"><button>{{ '暫停' if w.is_active else '啟用' }}</button></form>
   <form method="post" action="/watches/{{ w.id }}/delete" class="inline" onsubmit="return confirm('刪除這組追蹤？')"><button class="danger">刪除</button></form>
-  <a href="/?watch={{ w.id }}">看符合的特價 →</a>
+  <a href="/deals?watch={{ w.id }}">看符合的特價 →</a>
 </section>
 {% endfor %}
 

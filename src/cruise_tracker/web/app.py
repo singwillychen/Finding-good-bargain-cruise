@@ -11,7 +11,10 @@ from sqlalchemy.orm import selectinload
 
 from ..db import init_db, session_scope
 from ..fx import current_rate
-from ..models import CABIN_LABELS, CABIN_TYPES, AlertLog, CruiseLine, Port, Region, Sailing, ScrapeRun, SourceListing, Watch
+from .. import search
+from ..models import (
+    CABIN_LABELS, CABIN_TYPES, AlertLog, CruiseLine, Port, Region, Sailing, ScrapeRun, SourceListing, StarredSailing, Watch,
+)
 from ..scoring import latest_deals, source_label
 from ..seed import seed_reference
 from ..watches import deal_matches
@@ -44,6 +47,78 @@ def create_app(scheduler: bool = False) -> FastAPI:
             app.state.scheduler = start_scheduler()
 
     @app.get("/", response_class=HTMLResponse)
+    def search_page(request: Request):
+        with session_scope() as s:
+            rate = current_rate(s)
+            p = search.SearchParams.from_query(request.query_params, search.default_port_codes(s))
+            results = search.build_results(s, p)
+            this_month = date.today().replace(day=1)
+            return render(
+                request, "search.html", rate, p=p, results=search.ranked(results, p),
+                total=len(results), months=search.build_calendar(results, p),
+                ports=(ports := s.scalars(select(Port).order_by(Port.is_default_asia.desc(), Port.id)).all()),
+                extra_ports_open=any(x.code in p.ports and not x.is_default_asia for x in ports),
+                regions=s.scalars(select(Region).order_by(Region.is_asia.desc(), Region.id)).all(),
+                night_bands=search.NIGHT_BANDS, cabin_choices=search.CABIN_CHOICES, sorts=search.SORTS,
+                prev_start=None if p.start <= this_month else search.add_months(p.start, -1),
+                next_start=search.add_months(p.start, 1), today=date.today(),
+                here=str(request.url.path) + ("?" + request.url.query if request.url.query else ""),
+            )
+
+    @app.post("/search/save")
+    async def save_search(request: Request):
+        form = await request.form()
+        with session_scope() as s:
+            p = search.SearchParams.from_query(form, search.default_port_codes(s))
+            search.save_as_watch(s, p)
+        return RedirectResponse("/watches", status_code=303)
+
+    @app.get("/go/{listing_id}")
+    def go(listing_id: int):
+        """One click to the sailing's page on the booking site."""
+        with session_scope() as s:
+            listing = s.get(SourceListing, listing_id)
+            if listing and search.safe_booking_url(listing.url):
+                return RedirectResponse(listing.url, status_code=302)
+            target = f"/sailing/{listing.sailing_id}" if listing else "/"
+        return RedirectResponse(target, status_code=302)
+
+    @app.post("/star/{sailing_id}")
+    def star(sailing_id: int, next: str = Form("/")):
+        with session_scope() as s:
+            if s.get(Sailing, sailing_id):
+                search.toggle_star(s, sailing_id)
+        return RedirectResponse(next if next.startswith("/") and not next.startswith("//") else "/", status_code=303)
+
+    @app.get("/tools", response_class=HTMLResponse)
+    def tools(request: Request):
+        with session_scope() as s:
+            rate = current_rate(s)
+        base = str(request.base_url).rstrip("/")
+        bookmarklet = (
+            "javascript:(()=>{window.open('" + base + "/lookup?url='+encodeURIComponent(location.href),"
+            "'cruiselookup','width=560,height=820')})()"
+        )
+        return render(request, "tools.html", rate, bookmarklet=bookmarklet, base=base)
+
+    @app.get("/lookup", response_class=HTMLResponse)
+    def lookup(request: Request, url: str = ""):
+        with session_scope() as s:
+            rate = current_rate(s)
+            listing = search.find_listing(s, url)
+            ctx = {"url": url, "found": listing is not None}
+            if listing:
+                sailing = listing.sailing
+                offers, daily = search.offers_for(sailing, None)
+                deal = next((d for d in latest_deals(s) if d.sailing_id == sailing.id), None)
+                hist = list(daily.values())
+                ctx.update(
+                    sailing=sailing, offers=offers, deal=deal, low=min(hist) if hist else None,
+                    high=max(hist) if hist else None, this_source=listing.source,
+                )
+            return render(request, "lookup.html", rate, **ctx)
+
+    @app.get("/deals", response_class=HTMLResponse)
     def deals(request: Request, watch: int | None = None, priority: bool = False):
         with session_scope() as s:
             rate = current_rate(s)
@@ -65,6 +140,8 @@ def create_app(scheduler: bool = False) -> FastAPI:
                 .where(Sailing.id == sailing_id)
                 .options(selectinload(Sailing.listings).selectinload(SourceListing.snapshots))
             )
+            if sailing is None:
+                return RedirectResponse("/", status_code=302)
             series: dict[str, dict[str, float]] = defaultdict(dict)  # "source · cabin" -> day -> price
             latest: dict[tuple[str, str], float] = {}
             for listing in sailing.listings:
@@ -85,9 +162,11 @@ def create_app(scheduler: bool = False) -> FastAPI:
             }
             deal = next((d for d in latest_deals(s) if d.sailing_id == sailing_id), None)
             sources = sorted({src for src, _ in latest})
+            offers, _ = search.offers_for(sailing, None)
+            starred = s.scalar(select(StarredSailing).where(StarredSailing.sailing_id == sailing_id)) is not None
             return render(
                 request, "sailing.html", rate, sailing=sailing, chart=chart, latest=latest,
-                sources=sources, cabins=CABIN_TYPES, deal=deal,
+                sources=sources, cabins=CABIN_TYPES, deal=deal, offers=offers, starred=starred,
             )
 
     @app.get("/explore", response_class=HTMLResponse)

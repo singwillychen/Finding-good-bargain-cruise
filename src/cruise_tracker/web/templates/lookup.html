@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}比價查詢｜郵輪特價追蹤{% endblock %}
+{% block content %}
+{% if not found %}
+<h1>這個頁面尚未追蹤</h1>
+<p>系統裡沒有對應這個網址的航次。可能是：這不是單一航次的詳細頁、航次不在亞洲追蹤範圍，或還沒到每日抓價的時間。</p>
+<p class="muted small" style="overflow-wrap:anywhere">{{ url }}</p>
+<p><a class="btn" href="/">回到搜尋</a></p>
+{% else %}
+{% set s = sailing %}
+<h1 class="h-compact">{% if s.ship.cruise_line.priority %}⭐{% endif %}{{ s.ship.cruise_line.name }} · {{ s.ship.name }}</h1>
+<p class="meta">{{ s.depart_date }}｜{{ s.nights }} 晚｜{{ route(s) }}</p>
+{% if deal %}<p><span class="badge {{ 'hot' if deal.score >= 80 else 'ok' }}">划算度 {{ '%.0f'|format(deal.score) }}</span> {{ deal.reasons[:2]|join('｜') }}</p>{% endif %}
+<h2>兩站價格（最低艙等，每人）</h2>
+<ul class="offers">
+{% for o in offers %}
+  <li class="{{ 'cheapest' if loop.first }}"><span>{{ o.label }}{% if o.source == this_source %}<span class="muted small">（你正在看的網站）</span>{% endif %}</span><b>{{ usd(o.price) }}</b></li>
+{% endfor %}
+</ul>
+{% if offers|length > 1 and offers[0].source != this_source %}<p class="note-hot">另一個網站比較便宜 {{ usd(offers[1].price - offers[0].price) }}。</p>{% endif %}
+{% if low is not none and high > low %}<p class="muted small">追蹤以來最低 {{ usd(low) }}，最高 {{ usd(high) }}。</p>{% endif %}
+{{ book_buttons(offers) }}
+<p><a href="/sailing/{{ s.id }}" target="_blank">完整價格走勢 ↗</a></p>
+{{ checklist() }}
+{% endif %}
+{% endblock %}
