@@ -43,6 +43,9 @@ python scripts/recon.py
 會跳出瀏覽器，依照 `scripts/recon.py` 開頭的步驟操作（搜尋亞洲航線、點開一筆、登入 VTG 看 90-Day Ticker、到 CruiseDirect 重複），
 完成後回終端機按 Enter，把產生的 `recon_output/` 資料夾壓縮傳回即可。程式只錄網站「回應」，不會錄你輸入的密碼。
 
+沒有螢幕的雲端主機（例如 Oracle Cloud Free Tier）可以用全自動模式：`python scripts/recon.py --auto`。
+一鍵安裝與執行步驟見 [docs/ORACLE.md](docs/ORACLE.md)。
+
 ## 部署到 QNAP TS-932X
 
 1. App Center 安裝 **Container Station**。
@@ -85,5 +88,6 @@ src/cruise_tracker/
   notify/        Telegram 與週報
   pipeline.py    每日工作；scheduler.py 排程
   web/           FastAPI 網頁
-scripts/recon.py 網站偵察工具
+scripts/recon.py 網站偵察工具（--auto 全自動模式）
+scripts/oracle_setup.sh  Oracle 雲端主機一鍵安裝＋偵察
 ```
